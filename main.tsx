@@ -19,4 +19,29 @@ window.fetch=async(input,opts)=>{
  return Response.json({rows,source:'FinMind / '+dataset,adjusted,fetchedAt:new Date().toISOString()});
  }catch{return Response.json({error:'無法取得線上行情，請確認網路、跨來源限制與資料權限，或匯入 CSV。'},{status:400})}
 };
-createRoot(document.getElementById('root')!).render(<Home/>);
+import {useState} from 'react';
+import {ChartCandlestick, BookOpen} from 'lucide-react';
+import lens from './FinLens.html';
+
+function Studio(){
+ const [finance,setFinance]=useState(false);
+ const [opened,setOpened]=useState(false);
+ return <>
+  <style>{`
+   .studio-bar{display:flex;align-items:center;justify-content:center;gap:6px;background:#153d34;height:52px}
+   .studio-bar button{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;padding:8px 13px;color:#d5e9df;background:transparent;border:0;border-radius:7px}
+   .studio-bar button:hover{background:#28574c}
+   .studio-bar button[aria-pressed=true]{background:#ebf6ed;color:#163f35}
+   .studio-pane{position:fixed;inset:52px 0 0;overflow:auto}
+   .studio-pane .sidebar{top:52px}
+   .studio-pane iframe{display:block;width:100%;height:100%;border:none}
+  `}</style>
+  <div className="studio-bar" role="group" aria-label="研究工具">
+   <button aria-pressed={!finance} onClick={()=>setFinance(false)}><ChartCandlestick size={17}/>台股策略回測</button>
+   <button aria-pressed={finance} onClick={()=>{setOpened(true);setFinance(true)}}><BookOpen size={17}/>衡析 FinLens</button>
+  </div>
+  <div className="studio-pane" hidden={finance}><Home/></div>
+  <div className="studio-pane" hidden={!finance}>{opened && <iframe title="衡析 FinLens" srcDoc={lens}/>}</div>
+ </>;
+}
+createRoot(document.getElementById('root')!).render(<Studio/>);

@@ -38,6 +38,10 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
         guard let url = action.request.url else {decisionHandler(.cancel);return}
+        if action.targetFrame?.isMainFrame == false && ["about:srcdoc","about:blank"].contains(url.absoluteString) {
+            decisionHandler(.allow)
+            return
+        }
         if url.scheme == "blob" {decisionHandler(.download);return}
         if url.scheme == "https" && action.navigationType == .linkActivated {NSWorkspace.shared.open(url)}
         decisionHandler(url.isFileURL ? .allow : .cancel)
