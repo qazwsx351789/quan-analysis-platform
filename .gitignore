@@ -1,0 +1,7 @@
+node_modules/
+public/data/
+QuantLab.html
+*.app/
+*.zip
+.env*
+.DS_Store

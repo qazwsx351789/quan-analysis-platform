@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {strategies,defaults,backtest,signals,validateBars} from './lib/engine.ts';
+const bars=validateBars(JSON.parse(fs.readFileSync('public/data/2330.json')).rows);
+const cfg={start:'2023-01-01',end:'2025-12-31',capital:1e6,fee:.1425,tax:.3,slippage:.05,minFee:20,lot:1,allocation:100};
+const terminalBars=[10,12,15].map((open,i)=>({date:`2025-01-0${i+1}`,open,high:open+3,low:open-1,close:open+2,volume:1000}));
+const terminal=backtest(terminalBars,'buyhold',{}, {...cfg,start:'2025-01-01',end:'2025-01-03',capital:1000,fee:0,tax:0,minFee:0,slippage:0,liquidate:true});
+assert.equal(terminal.final,1500);assert.equal(terminal.openShares,0);assert.equal(terminal.trades.at(-1).price,15);assert.equal(terminal.trades.at(-1).reason,'固定區間期末平倉');
+assert.throws(()=>backtest(terminalBars.map((r,i)=>i===2?{...r,volume:0}:r),'buyhold',{}, {...cfg,start:'2025-01-01',end:'2025-01-03',liquidate:true}));
+assert.equal(strategies.length,30);assert.equal(new Set(strategies.map(s=>s.id)).size,30);
+for(const s of strategies){const p=defaults(s.id),r=backtest(bars,s.id,p,cfg);assert.ok(Number.isFinite(r.final)&&r.final>0,s.id);assert.ok(r.maxDD<=0&&r.maxDD>=-1);assert.ok(r.trades.every(t=>t.date>=cfg.start&&t.date<=cfg.end));const partial=signals(bars.slice(0,600),s.id,p),full=signals(bars,s.id,p);assert.deepEqual(partial,full.slice(0,600),'future leakage '+s.id);let cash=cfg.capital,shares=0;for(const t of r.trades){cash+=t.side==='買入'?-(t.shares*t.price+t.fee):t.shares*t.price-t.fee-t.tax;shares+=t.side==='買入'?t.shares:-t.shares;assert.ok(cash>=-1e-6);assert.ok(shares>=0);}assert.ok(Math.abs(cash+shares*bars.at(-1).close-r.final)<1e-5);}
+const toy=[10,11,12,13].map((c,i)=>({date:`2025-01-0${i+1}`,open:c,high:c+1,low:c-1,close:c,volume:1000}));const z={...cfg,start:'2025-01-01',end:'2025-01-04',capital:1000,fee:0,tax:0,slippage:0,minFee:0};const hold=backtest(toy,'buyhold',{},z);assert.equal(hold.final,1300);assert.equal(hold.openShares,100);const sma=backtest(toy,'sma',{n:2,m:3},z);assert.equal(sma.trades[0].date,'2025-01-04');assert.equal(sma.trades[0].price,13);const costly=backtest(toy,'buyhold',{}, {...z,fee:1,minFee:0});assert.equal(costly.trades[0].shares,99);assert.equal(costly.final,1287.1);assert.throws(()=>validateBars([...toy,toy[0]]));console.log('PASS: all 30 strategies, causal signal invariance, cash ledger, next-open execution, costs, duplicates.');

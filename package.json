@@ -1,0 +1,19 @@
+{
+  "name": "taiwan-quant-lab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node engine.test.mjs && node dec.test.mjs",
+    "mac": "bash mac.sh"
+  },
+  "dependencies": {
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "lucide-react": "1.31.0",
+    "recharts": "3.8.0",
+    "react-is": "19.2.6",
+    "esbuild": "0.28.2"
+  }
+}
