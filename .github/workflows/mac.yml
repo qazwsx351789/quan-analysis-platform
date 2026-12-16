@@ -58,7 +58,7 @@ jobs:
           codesign --verify --deep --strict "$app"
           test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "2.0.$BUILD_NUMBER"
           test -s "$app/Contents/Resources/QuantLab.html"
-          lipo -verify_arch arm64 "$app/Contents/MacOS/QuantLab"
+          lipo "$app/Contents/MacOS/QuantLab" -verify_arch arm64
       - name: Developer ID signing and notarization
         if: env.ENABLE_RELEASE == 'true'
         env:
