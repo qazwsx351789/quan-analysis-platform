@@ -19,7 +19,7 @@ export default function SeasonalPanel({token,adjusted,imported}:{token:string,ad
   for(const symbol of codes){let source='FinMind',mode=adjusted;try{
    const key=JSON.stringify([symbol,start,end,adjusted]);let loaded=cache.get(key);
    if(imported?.symbol===symbol&&imported.source.startsWith('CSV'))loaded=imported;
-   if(!loaded&&!adjusted&&companies.some(c=>c[0]===symbol)&&start>='2011-01-01'&&end<='2026-04-28'){try{const r=await fetch(`/data/seasonal/${symbol}.json`);if(r.ok){const d:any=await r.json();loaded={rows:validateBars(d.rows),source:d.source+' · '+d.fetchedAt.slice(0,10),adjusted:false};cache.set(key,loaded);}}catch{}}
+   if(!adjusted&&window.snapshots?.['/data/seasonal/'+symbol+'.json']?.rows.at(-1)?.date>=end&&!loaded?.source.startsWith('CSV')){try{const r=await fetch(`/data/seasonal/${symbol}.json`);if(r.ok){const d:any=await r.json();loaded={rows:validateBars(d.rows),source:d.source+' · '+d.fetchedAt.slice(0,10),adjusted:false};cache.set(key,loaded);}}catch{}}
    if(!loaded){const resp=await fetch('/api/prices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol,start,end,token,adjusted})});const x:any=await resp.json();if(!resp.ok)throw Error(x.error||'行情載入失敗');loaded={rows:validateBars(x.rows),source:x.source,adjusted:x.adjusted};cache.set(key,loaded);}
    source=loaded.source;mode=loaded.adjusted;
    out.push({symbol,name:companies.find(c=>c[0]===symbol)?.[1]||symbol,source,adjusted:mode,years:seasonal(loaded.rows,id,params,cfg,from,to,sm,em,mode),error:''});

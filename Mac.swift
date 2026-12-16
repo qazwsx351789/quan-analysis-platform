@@ -1,4 +1,5 @@
 import Cocoa
+import SQLite3
 import WebKit
 #if RELEASE_UPDATES
 import Sparkle
@@ -8,16 +9,52 @@ import Sparkle
 @MainActor
 final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandlerWithReply {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
-        guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
-              let symbol = message.body as? String,
-              ["2330","2454","2303","2412","3008","2395","2603","3037"].contains(symbol),
-              let url = URL(string:"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=\(symbol)&start_date=2010-11-23&end_date=2026-04-28")
-        else { replyHandler(nil,"Invalid symbol"); return }
+        guard message.frameInfo.isMainFrame,
+              message.frameInfo.request.url?.standardizedFileURL == Bundle.main.url(forResource:"QuantLab",withExtension:"html")?.standardizedFileURL,
+              let payload = message.body as? [String:String], let symbol = payload["symbol"],
+              symbol.range(of:"^[0-9A-Za-z]{4,8}$",options:.regularExpression) != nil
+        else { replyHandler(nil,"Invalid request");return }
+        if payload["op"] == "cache" {
+            guard ["2330","2454","2303","2412","3008","2395","2603","3037"].contains(symbol),
+                  let result = cache(symbol, payload["value"]) else { replyHandler(nil,"SQLite");return }
+            replyHandler(result,nil);return
+        }
+        guard let dataset = payload["dataset"],
+              ["Price","PriceAdj","InstitutionalInvestorsBuySell","MarketValue","MonthRevenue","BalanceSheet","FinancialStatements","CashFlowsStatement","DividendResult","SplitPrice"].contains(dataset),
+              let start = payload["start"], let end = payload["end"],
+              [start,end].allSatisfy({$0.range(of:"^[0-9]{4}-[0-9]{2}-[0-9]{2}$",options:.regularExpression) != nil}),
+              let url = URL(string:"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStock\(dataset)&data_id=\(symbol)&start_date=\(start)&end_date=\(end)")
+        else { replyHandler(nil,"Invalid query"); return }
         Task { @MainActor in
             do {
-                let (data,_) = try await URLSession.shared.data(for: URLRequest(url:url,timeoutInterval:45))
+                var req = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:25)
+                if let token = payload["token"], !token.isEmpty { req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization") }
+                let (data,res) = try await URLSession.shared.data(for:req)
+                guard let http = res as? HTTPURLResponse else {throw URLError(.badServerResponse)}
+                if http.statusCode != 200 {replyHandler("{\"status\":\(http.statusCode)}",nil);return}
                 replyHandler(String(decoding:data,as:UTF8.self),nil)
             } catch { replyHandler(nil,"Download failed") }
+        }
+    }
+    func cache(_ key:String,_ value:String?) -> String? {
+        let dir = (CommandLine.arguments.contains("--verify-engine") ? FileManager.default.temporaryDirectory.appendingPathComponent("quantlab-test-\(ProcessInfo.processInfo.processIdentifier)") : URL.applicationSupportDirectory.appendingPathComponent("QuantLab"))
+        var db: OpaquePointer?
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt);sqlite3_close(db) }
+        do {try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)} catch {return nil}
+        guard sqlite3_open(dir.appendingPathComponent("market.sqlite").path,&db)==SQLITE_OK,
+              sqlite3_exec(db,"CREATE TABLE IF NOT EXISTS market(symbol TEXT PRIMARY KEY,payload TEXT NOT NULL)",nil,nil,nil)==SQLITE_OK,
+              sqlite3_prepare_v2(db,value == nil ? "SELECT payload FROM market WHERE symbol=?" : "INSERT OR REPLACE INTO market VALUES(?,?)",-1,&stmt,nil)==SQLITE_OK else {return nil}
+        let copy = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_bind_text(stmt,1,key,-1,copy)==SQLITE_OK else {return nil}
+        if let json = value {
+            guard json.utf8.count < 16000000,sqlite3_bind_text(stmt,2,json,-1,copy)==SQLITE_OK,sqlite3_step(stmt)==SQLITE_DONE else {return nil}
+            return "ok"
+        }
+        switch sqlite3_step(stmt) {
+        case SQLITE_ROW: return String(cString:sqlite3_column_text(stmt,0))
+        case SQLITE_DONE: return "{}"
+        default: return nil
         }
     }
     var window: NSWindow!
@@ -102,6 +139,7 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         let file = Bundle.main.url(forResource:"QuantLab",withExtension:"html")!
         view.loadFileURL(file,allowingReadAccessTo:file)
         if CommandLine.arguments.contains("--verify-engine") {
+            guard cache("test","{}") == "ok",cache("test",nil) == "{}" else {exit(3)}
             DispatchQueue.main.asyncAfter(deadline:.now()+45) { exit(2) }
             return
         }

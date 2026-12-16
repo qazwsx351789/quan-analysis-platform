@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {due,since,combine,financialRows,summary,download} from './market.mjs';
+import {validateBars} from './lib/engine.ts';
+const t=Date.parse('2026-12-16T08:00:00Z');
+assert(due('Price',{checked:t-1},t));
+assert(!due('Price',{checked:t},t+60000));
+assert(!due('InstitutionalInvestorsBuySell',{checked:t-1},t));
+assert(due('InstitutionalInvestorsBuySell',{checked:t},t+7200000));
+const bar={stock_id:'2330',date:'2026-04-28',open:100,close:100,max:110,min:95,Trading_Volume:22};
+const join=(old,data)=>combine('Price','2330',old,data,'2026-12-16',validateBars);
+const old=join([],[bar]);
+assert.equal(since('Price',{rows:old},'2026-12-16'),'2026-04-14');
+const rows=join(old,[{...bar,close:103},{...bar,date:'2026-04-29'}]);
+assert.equal(rows.length,2);assert.equal(rows[0].close,103);
+assert.throws(()=>join(old,[{...bar,stock_id:'2603'}]));
+assert.throws(()=>join(old,[{...bar,close:999}]));
+assert.throws(()=>join(old,[]));
+assert.equal(old[0].close,100);
+const m={Price:{rows},BalanceSheet:{rows:[{type:'TotalLiabilities',value:4,date:'2026-03-31'},{type:'TotalAssets',value:10,date:'2026-03-31'}]},CashFlowsStatement:{rows:[{type:'CashFlowsFromOperatingActivities',value:3e8,date:'2026-03-31'}]},MarketValue:{rows:[{market_value:1e12,date:'2026-04-29'}]}};
+assert.equal(summary(m).debt,40);
+assert.equal(financialRows({'2330':m},[])[0].ocf,3);
+m.CashFlowsStatement.rows[0].date='2025-12-31';
+assert.equal(financialRows({'2330':m},[]).length,0);
+let calls=0;
+assert.deepEqual(await download({postMessage:async()=>{if(!calls++)throw Error();return '{"status":200,"data":[]}'}}),[]);
+assert.equal(calls,2);
+console.log('PASS sync, retry, history, accounting period and validation')

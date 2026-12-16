@@ -1,3 +1,4 @@
+import {useMarket} from '../Market';
 'use client';
 import {useState,useEffect,useMemo} from 'react';
 import {companies} from '../lib/seasonal';
@@ -6,8 +7,9 @@ import {validateBars} from '../lib/engine';
 const pct=(n:number|null)=>n===null?'—':(n*100).toFixed(2)+'%';
 const years=Array.from({length:11},(_,i)=>2015+i);
 export default function December(){
+ const revision=useMarket();
  const [prices,set]=useState<Prices>({}),[error,err]=useState(''),[code,C]=useState('all'),[from,F]=useState(2015),[to,T]=useState(2025),[mode,M]=useState(0),[income,I]=useState(true),[pick,P]=useState(''),[limit,L]=useState(10),[year,Y]=useState(2025);
- useEffect(()=>{Promise.all(companies.map(async ([s])=>{const res=await fetch('/data/seasonal/'+s+'.json');const d:any=await res.json();return [s,validateBars(d.rows).filter(r=>r.date>='2015'&&r.date.includes('-12-'))] as const})).then(a=>set(Object.fromEntries(a))).catch(()=>err('行情讀取失敗，請重新整理。'))},[]);
+ useEffect(()=>{err("");Promise.all(companies.map(async ([s])=>{const res=await fetch('/data/seasonal/'+s+'.json');const d:any=await res.json();return [s,validateBars(d.rows).filter(r=>r.date>='2015'&&r.date.includes('-12-'))] as const})).then(a=>set(Object.fromEntries(a))).catch(()=>err('尚未取得完整 8 檔日線。請等待同步，或至資料中心檢查。'))},[revision]);
  const weekly=mode===1;
  const ranks=useMemo(()=>prices['2330']&&mode!==2?scan(code==='all'?prices:{[code]:prices[code]},from,to,weekly,income):[],[prices,code,from,to,weekly,mode,income]);
  if(!prices['2330'])return <p role="status">{error||'正在讀取 8 檔歷史行情…'}</p>;
