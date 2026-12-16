@@ -17,6 +17,7 @@ jobs:
     env:
       BUILD_NUMBER: ${{ github.run_number }}
       ENABLE_RELEASE: ${{ vars.ENABLE_RELEASE }}
+      SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,6 +32,7 @@ jobs:
           node screen.test.mjs
           node build.mjs --public
       - name: Verify and unpack Sparkle
+        if: env.SPARKLE_PUBLIC_KEY != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -44,11 +46,19 @@ jobs:
           gh release download 2.11.0 --repo sparkle-project/Sparkle -p "$asset"
           echo "${digest#sha256:}  $asset" | shasum -a 256 -c -
           tar -xf "$asset" -C "$SPARKLE_DIR"
-      - name: Compile only (no distribution)
+      - name: Build personal edition without Developer ID
         if: env.ENABLE_RELEASE != 'true'
         run: |
-          export SPARKLE_PUBLIC_KEY=$(openssl rand -base64 32)
           bash mac.sh
+          mkdir dist
+          cp QuantLab-Mac-arm64.zip dist/
+          mkdir "$RUNNER_TEMP/test-app"
+          ditto -x -k dist/QuantLab-Mac-arm64.zip "$RUNNER_TEMP/test-app"
+          app="$RUNNER_TEMP/test-app/QuantLab.app"
+          codesign --verify --deep --strict "$app"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "2.0.$BUILD_NUMBER"
+          test -s "$app/Contents/Resources/QuantLab.html"
+          lipo -verify_arch arm64 "$app/Contents/MacOS/QuantLab"
       - name: Developer ID signing and notarization
         if: env.ENABLE_RELEASE == 'true'
         env:
@@ -78,7 +88,7 @@ jobs:
           mkdir dist
           ditto -c -k --keepParent QuantLab.app dist/QuantLab-Mac-arm64.zip
       - name: Sign update
-        if: env.ENABLE_RELEASE == 'true'
+        if: env.SPARKLE_PUBLIC_KEY != ''
         env:
           ED_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
@@ -87,7 +97,23 @@ jobs:
           echo "$ED_KEY" | "$SPARKLE_DIR/bin/generate_appcast" --ed-key-file - --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.$BUILD_NUMBER/" dist
           grep -q 'sparkle:edSignature=' dist/appcast.xml
       - name: Release
-        if: env.ENABLE_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v2.0.$BUILD_NUMBER" dist/QuantLab-Mac-arm64.zip dist/appcast.xml --target "$GITHUB_SHA" --generate-notes --latest
+        run: |
+          set -euo pipefail
+          cd dist
+          shasum -a 256 QuantLab-Mac-arm64.zip > SHA256SUMS.txt
+          assets=(QuantLab-Mac-arm64.zip SHA256SUMS.txt)
+          notes="Apple Silicon · macOS 14+。首次使用需要網路。"
+          if [[ "$ENABLE_RELEASE" != true ]]; then
+            notes="$notes 個人測試版，僅有臨時簽章，沒有 Apple Developer ID 或公證。"
+          fi
+          if [[ -n "$SPARKLE_PUBLIC_KEY" ]]; then
+            assets+=(appcast.xml)
+            notes="$notes 包含 Sparkle 更新器。"
+          else
+            notes="$notes 啟動時檢查更新，需手動下載及取代舊版。"
+          fi
+          tag="v2.0.$BUILD_NUMBER"
+          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "QuantLab × FinLens $tag" --notes "$notes" --latest
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | [.name,.size,.state] | @tsv)'

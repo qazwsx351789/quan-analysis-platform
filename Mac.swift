@@ -23,6 +23,44 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     var window: NSWindow!
 #if RELEASE_UPDATES
     private var updates: SPUStandardUpdaterController!
+#else
+    private var checking = false
+    @objc private func checkNow(_ sender: Any?) { checkRelease(manual: true) }
+    private func checkRelease(manual: Bool) {
+        guard !checking else { return }
+        checking = true
+        Task { @MainActor in
+            defer { checking = false }
+            let repo = "qazwsx351789/quan-analysis-platform"
+            let endpoint = URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!
+            let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0.0"
+            let alert = NSAlert()
+            var newer = false
+            do {
+                let (bytes,response) = try await URLSession.shared.data(for: URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12))
+                struct Asset: Decodable { let name: String }
+                struct Release: Decodable { let tag_name: String; let assets: [Asset] }
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                let release = try JSONDecoder().decode(Release.self, from: bytes)
+                let tag = release.tag_name
+                guard tag.range(of: #"^v[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil,
+                      release.assets.contains(where: { $0.name == "QuantLab-Mac-arm64.zip" }) else { throw URLError(.cannotParseResponse) }
+                newer = String(tag.dropFirst()).compare(current, options: .numeric) == .orderedDescending
+                if !manual && !newer { return }
+                alert.messageText = newer ? "發現新版 QuantLab \(tag)" : "已是最新版本 · \(current)"
+                alert.informativeText = newer ? "目前版本 \(current)。請先匯出研究紀錄，再到 GitHub 下載。退出 App 後，將解壓縮的新版本移至「應用程式」取代舊版。" : "目前沒有可用更新。"
+            } catch {
+                if !manual { return }
+                alert.messageText = "無法確認最新版"
+                alert.informativeText = "目前版本 \(current)。請確認網路連線後再試。"
+            }
+            if newer { alert.addButton(withTitle: "前往 GitHub 下載") }
+            alert.addButton(withTitle: newer ? "稍後" : "好")
+            if alert.runModal() == .alertFirstButtonReturn && newer {
+                NSWorkspace.shared.open(URL(string: "https://github.com/\(repo)/releases/latest")!)
+            }
+        }
+    }
 #endif
     static func main() {
         let app = NSApplication.shared
@@ -39,6 +77,9 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         updates = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
         let check = item.submenu!.addItem(withTitle:"檢查更新…",action:#selector(SPUStandardUpdaterController.checkForUpdates(_:)),keyEquivalent:"")
         check.target = updates
+#else
+        let check = item.submenu!.addItem(withTitle:"檢查更新…",action:#selector(checkNow(_:)),keyEquivalent:"")
+        check.target = self
 #endif
         item.submenu!.addItem(withTitle: "結束台股策略研究室", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let edit = menu.addItem(withTitle: "編輯", action: nil, keyEquivalent: "")
@@ -62,6 +103,8 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         view.loadFileURL(file,allowingReadAccessTo:file)
 #if RELEASE_UPDATES
         updates.updater.checkForUpdatesInBackground()
+#else
+        checkRelease(manual: false)
 #endif
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}

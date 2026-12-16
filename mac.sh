@@ -6,14 +6,16 @@ bundle="QuantLab.app/Contents"
 mkdir -p "$bundle/MacOS" "$bundle/Resources"
 cp QuantLab.html "$bundle/Resources/"
 cp Info.plist "$bundle/"
+plist="$bundle/Info.plist"
+if [[ -n "${BUILD_NUMBER:-}" ]]; then
+  plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$plist"
+  plutil -replace CFBundleShortVersionString -string "2.0.$BUILD_NUMBER" "$plist"
+fi
 compile=(xcrun swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-macosx14.0 Mac.swift -o "$bundle/MacOS/QuantLab")
 if [[ -n "${SPARKLE_DIR:-}" ]]; then
   test -n "$SPARKLE_PUBLIC_KEY"
   mkdir -p "$bundle/Frameworks"
   ditto "$SPARKLE_DIR/Sparkle.framework" "$bundle/Frameworks/Sparkle.framework"
-  plist="$bundle/Info.plist"
-  plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$plist"
-  plutil -replace CFBundleShortVersionString -string "2.0.$BUILD_NUMBER" "$plist"
   plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$plist"
   plutil -insert SUEnableAutomaticChecks -bool YES "$plist"
   plutil -insert SUFeedURL -string "https://github.com/qazwsx351789/quan-analysis-platform/releases/latest/download/appcast.xml" "$plist"
