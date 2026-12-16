@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {base,builtin,parse,header,research} from './lib/screen.ts';
+const stocks=builtin(fs.readFileSync('FinLens.html','utf8'));
+const prices=Object.fromEntries(stocks.map(x=>[x.id,JSON.parse(fs.readFileSync('public/data/seasonal/'+x.id+'.json')).rows]));
+const first=stocks.find(x=>x.id==='2330');
+const run=(row,f={},p=prices)=>research([row],p,{...base,...f});
+assert.equal(run(first).ranking.length,0);
+assert(run(first).checks[0].reasons.includes('EPS'));
+const [mock]=parse(header+'\n2330,測試,2026-09-30,49,1,1001,1,2,3,4');
+const a=run(mock,{win:0});
+assert.equal(a.ranking.length,30);
+assert(a.ranking.every((x,i)=>x.years.length===11&&x.years.every(y=>y.start.slice(5,7)==='12'&&y.end.slice(5,7)==='04'&&+y.end.slice(0,4)===+y.start.slice(0,4)+1)&&(!i||x.mean<=a.ranking[i-1].mean)));
+for(const changes of [{debt:50},{cap:1000},{ocf:0},{eps:[1,2,2,3]}])assert.equal(run({...mock,...changes},{win:0}).ranking.length,0);
+assert.equal(run(mock,{win:a.checks[0].benchmark.win}).ranking.length,0);
+assert.equal(run(mock,{},{}).ranking.length,0);
+assert.throws(()=>parse(header+'\n2330,測試,2026-09-30,49,1,1001,1,2,,4'));
+console.log('PASS: screen boundaries, missing data, 30 rankings and 11 seasons');

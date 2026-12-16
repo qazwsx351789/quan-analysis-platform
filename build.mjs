@@ -1,11 +1,13 @@
 import {build} from 'esbuild';
 import fs from 'node:fs';
 const files={};
+if(!process.argv.includes('--public')){
 for(const s of ['2330','2454','2303','2412','3008','2395','2603','3037']){
  const path='/data/seasonal/'+s+'.json';
  files[path]=JSON.parse(fs.readFileSync('public'+path));
 }
 files['/data/2330.json']=JSON.parse(fs.readFileSync('public/data/2330.json'));
+}
 const result=await build({entryPoints:['main.tsx'],loader:{'.html':'text'},bundle:true,write:false,minify:true,jsx:'automatic',target:'safari16',define:{'process.env.NODE_ENV':'"production"'}});
 const css=fs.readFileSync('app/globals.css','utf8').replace(/^@import.*$/gm,'');
 const js=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');

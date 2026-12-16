@@ -22,9 +22,11 @@ window.fetch=async(input,opts)=>{
 import {useState} from 'react';
 import {ChartCandlestick, BookOpen} from 'lucide-react';
 import lens from './FinLens.html';
+import Screen from './Screen';
 
 function Studio(){
- const [finance,setFinance]=useState(false);
+ const [tab,select]=useState('scan');
+ const finance=tab==='lens';
  const [opened,setOpened]=useState(false);
  return <>
   <style>{`
@@ -37,11 +39,48 @@ function Studio(){
    .studio-pane iframe{display:block;width:100%;height:100%;border:none}
   `}</style>
   <div className="studio-bar" role="group" aria-label="研究工具">
-   <button aria-pressed={!finance} onClick={()=>setFinance(false)}><ChartCandlestick size={17}/>台股策略回測</button>
-   <button aria-pressed={finance} onClick={()=>{setOpened(true);setFinance(true)}}><BookOpen size={17}/>衡析 FinLens</button>
+   <button aria-pressed={tab==='scan'} onClick={()=>select('scan')}>財報選股 × 回測</button>
+   <button aria-pressed={tab==='lab'} onClick={()=>select('lab')}><ChartCandlestick size={17}/>台股策略回測</button>
+   <button aria-pressed={finance} onClick={()=>{setOpened(true);select('lens')}}><BookOpen size={17}/>衡析 FinLens</button>
   </div>
-  <div className="studio-pane" hidden={finance}><Home/></div>
+  <div className="studio-pane" hidden={tab!=='scan'}><Screen/></div>
+  <div className="studio-pane" hidden={tab!=='lab'}><Home/></div>
   <div className="studio-pane" hidden={!finance}>{opened && <iframe title="衡析 FinLens" srcDoc={lens}/>}</div>
  </>;
 }
-createRoot(document.getElementById('root')!).render(<Studio/>);
+const root=createRoot(document.getElementById('root')!);
+async function start(){
+ const files=window.snapshots;
+ if(!files['/data/seasonal/3037.json']){
+  const key='quantlab-prices-20260428';
+  try{Object.assign(files,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
+  for(const symbol of ['2330','2454','2303','2412','3008','2395','2603','3037']){
+   const path='/data/seasonal/'+symbol+'.json';
+   if(files[path])continue;
+   root.render(<p style={{padding:32}}>首次啟動 · 正在下載 {symbol} 日線，完成後可離線使用。</p>);
+   try{
+    const bridge=window.webkit?.messageHandlers?.historical;
+    let data;
+    if(bridge){
+     const d=JSON.parse(await bridge.postMessage(symbol));
+     if(d.status!==200)break;
+     data={rows:validateBars(d.data.filter(x=>x.open>0&&x.close>0).map(x=>({date:x.date,open:x.open,high:x.max,low:x.min,close:x.close,volume:x.Trading_Volume}))),adjusted:false,source:'FinMind / TaiwanStockPrice',fetchedAt:new Date().toISOString()};
+    }else{
+     const res=await window.fetch('/api/prices',{body:JSON.stringify({symbol,start:'2015-01-01',end:'2026-04-28'})});
+     if(!res.ok)break;
+     data=await res.json();
+    }
+    files[path]={...data,symbol};
+    try{localStorage.setItem(key,JSON.stringify(files))}catch{}
+   }catch{break}
+  }
+  const t=files['/data/seasonal/2330.json'];
+  if(t)files['/data/2330.json']={...t,rows:t.rows.filter(r=>r.date>='2022-01-01'&&r.date<='2025-12-31')};
+  if(!files['/data/seasonal/3037.json']){
+   root.render(<div style={{padding:32}}>行情下載未完成。請確認網路及 FinMind 額度，或在選股頁匯入 CSV。<button onClick={start}>重試</button><button onClick={()=>root.render(<Studio/>)}>繼續</button></div>);
+   return;
+  }
+ }
+ root.render(<Studio/>);
+}
+start();
