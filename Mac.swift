@@ -31,7 +31,7 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         checking = true
         Task { @MainActor in
             defer { checking = false }
-            let repo = "qazwsx351789/quan-analysis-platform"
+            let repo = "qazwsx351789/quantlab-releases"
             let endpoint = URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!
             let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0.0"
             let alert = NSAlert()
@@ -101,6 +101,10 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         NSApp.activate(ignoringOtherApps:true)
         let file = Bundle.main.url(forResource:"QuantLab",withExtension:"html")!
         view.loadFileURL(file,allowingReadAccessTo:file)
+        if CommandLine.arguments.contains("--verify-engine") {
+            DispatchQueue.main.asyncAfter(deadline:.now()+45) { exit(2) }
+            return
+        }
 #if RELEASE_UPDATES
         updates.updater.checkForUpdatesInBackground()
 #else
@@ -108,6 +112,32 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
 #endif
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard CommandLine.arguments.contains("--verify-engine") else { return }
+        let test = """
+        (function(){
+          const rows=Array.from({length:4000},(_,i)=>[i+1,i+2,i,100]).flat();
+          const bits=prompt('ql.native.v1',JSON.stringify([0,2,3,9,2,0,70,...rows]));
+          return bits==='00'+'1'.repeat(3998);
+        })()
+        """
+        webView.evaluateJavaScript(test) { result,error in
+            if let error = error { print(error) }
+            exit((result as? Bool)==true ? 0 : 1)
+        }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+                 defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping (String?) -> Void) {
+        guard frame.isMainFrame, frame.request.url?.standardizedFileURL == Bundle.main.url(forResource:"QuantLab",withExtension:"html")?.standardizedFileURL,
+              prompt == "ql.native.v1", let payload = defaultText, payload.utf8.count <= 2500000,
+              let values = try? JSONDecoder().decode([Double].self, from: Data(payload.utf8)),
+              (11...80007).contains(values.count), (values.count-7)%4 == 0
+        else { completionHandler(nil); return }
+        var result = [CChar](repeating:0,count:(values.count-7)/4+1)
+        let count = ql_run(values,Int32(values.count),&result)
+        completionHandler(count > 0 ? String(cString:result) : nil)
+    }
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
         guard let url = action.request.url else {decisionHandler(.cancel);return}
         if action.targetFrame?.isMainFrame == false && ["about:srcdoc","about:blank"].contains(url.absoluteString) {

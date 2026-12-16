@@ -30,6 +30,7 @@ jobs:
           node data.mjs
           npm test
           node screen.test.mjs
+          node native.test.mjs
           node build.mjs --public
       - name: Verify and unpack Sparkle
         if: env.SPARKLE_PUBLIC_KEY != ''
@@ -56,9 +57,11 @@ jobs:
           ditto -x -k dist/QuantLab-Mac-arm64.zip "$RUNNER_TEMP/test-app"
           app="$RUNNER_TEMP/test-app/QuantLab.app"
           codesign --verify --deep --strict "$app"
-          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "2.0.$BUILD_NUMBER"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "2.1.$BUILD_NUMBER"
           test -s "$app/Contents/Resources/QuantLab.html"
           lipo "$app/Contents/MacOS/QuantLab" -verify_arch arm64
+          test "$(find "$app/Contents/Resources" -type f | wc -l | tr -d ' ')" = 1
+          "$app/Contents/MacOS/QuantLab" --verify-engine
       - name: Developer ID signing and notarization
         if: env.ENABLE_RELEASE == 'true'
         env:
@@ -94,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$ED_KEY"
-          echo "$ED_KEY" | "$SPARKLE_DIR/bin/generate_appcast" --ed-key-file - --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.$BUILD_NUMBER/" dist
+          echo "$ED_KEY" | "$SPARKLE_DIR/bin/generate_appcast" --ed-key-file - --download-url-prefix "https://github.com/qazwsx351789/quantlab-releases/releases/download/v2.1.$BUILD_NUMBER/" dist
           grep -q 'sparkle:edSignature=' dist/appcast.xml
       - name: Release
         env:
@@ -114,6 +117,12 @@ jobs:
           else
             notes="$notes 啟動時檢查更新，需手動下載及取代舊版。"
           fi
-          tag="v2.0.$BUILD_NUMBER"
+          tag="v2.1.$BUILD_NUMBER"
+          cat SHA256SUMS.txt
           gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "QuantLab × FinLens $tag" --notes "$notes" --latest
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | [.name,.size,.state] | @tsv)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-mac
+          path: dist/
+          retention-days: 3
