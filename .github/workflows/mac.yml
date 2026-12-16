@@ -15,7 +15,6 @@ jobs:
     permissions:
       contents: write
     env:
-      SPARKLE_DIR: ${{ runner.temp }}/sparkle
       BUILD_NUMBER: ${{ github.run_number }}
       ENABLE_RELEASE: ${{ vars.ENABLE_RELEASE }}
     steps:
@@ -36,6 +35,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          SPARKLE_DIR="$RUNNER_TEMP/sparkle"
+          echo "SPARKLE_DIR=$SPARKLE_DIR" >> "$GITHUB_ENV"
           mkdir "$SPARKLE_DIR"
           asset=Sparkle-2.11.0.tar.xz
           digest=$(gh api repos/sparkle-project/Sparkle/releases/tags/2.11.0 --jq '.assets[] | select(.name=="Sparkle-2.11.0.tar.xz") | .digest')
