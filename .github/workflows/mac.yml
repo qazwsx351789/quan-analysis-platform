@@ -1,0 +1,92 @@
+name: QuantLab Mac
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quantlab-mac
+  cancel-in-progress: false
+jobs:
+  mac:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    permissions:
+      contents: write
+    env:
+      SPARKLE_DIR: ${{ runner.temp }}/sparkle
+      BUILD_NUMBER: ${{ github.run_number }}
+      ENABLE_RELEASE: ${{ vars.ENABLE_RELEASE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci
+          node data.mjs
+          npm test
+          node screen.test.mjs
+          node build.mjs --public
+      - name: Verify and unpack Sparkle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$SPARKLE_DIR"
+          asset=Sparkle-2.11.0.tar.xz
+          digest=$(gh api repos/sparkle-project/Sparkle/releases/tags/2.11.0 --jq '.assets[] | select(.name=="Sparkle-2.11.0.tar.xz") | .digest')
+          [[ "$digest" == sha256:* ]]
+          gh release download 2.11.0 --repo sparkle-project/Sparkle -p "$asset"
+          echo "${digest#sha256:}  $asset" | shasum -a 256 -c -
+          tar -xf "$asset" -C "$SPARKLE_DIR"
+      - name: Compile only (no distribution)
+        if: env.ENABLE_RELEASE != 'true'
+        run: |
+          export SPARKLE_PUBLIC_KEY=$(openssl rand -base64 32)
+          bash mac.sh
+      - name: Developer ID signing and notarization
+        if: env.ENABLE_RELEASE == 'true'
+        env:
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+          P12: ${{ secrets.MAC_P12_BASE64 }}
+          PASS: ${{ secrets.MAC_P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          kc="$RUNNER_TEMP/lab.keychain-db"
+          pw=$(openssl rand -hex 24)
+          security create-keychain -p "$pw" "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          security list-keychains -d user -s "$kc"
+          echo "$P12" | base64 -D > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$PASS" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc"
+          export SIGN_ID=$(security find-identity -v -p codesigning "$kc" | awk '/Developer ID Application/{print $2;exit}')
+          test -n "$SIGN_ID"
+          bash mac.sh
+          codesign --verify --deep --strict QuantLab.app
+          xcrun notarytool submit QuantLab-Mac-arm64.zip --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$TEAM" --wait
+          xcrun stapler staple QuantLab.app
+          spctl -a -t exec -vv QuantLab.app
+          mkdir dist
+          ditto -c -k --keepParent QuantLab.app dist/QuantLab-Mac-arm64.zip
+      - name: Sign update
+        if: env.ENABLE_RELEASE == 'true'
+        env:
+          ED_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$ED_KEY"
+          echo "$ED_KEY" | "$SPARKLE_DIR/bin/generate_appcast" --ed-key-file - --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.$BUILD_NUMBER/" dist
+          grep -q 'sparkle:edSignature=' dist/appcast.xml
+      - name: Release
+        if: env.ENABLE_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v2.0.$BUILD_NUMBER" dist/QuantLab-Mac-arm64.zip dist/appcast.xml --target "$GITHUB_SHA" --generate-notes --latest
