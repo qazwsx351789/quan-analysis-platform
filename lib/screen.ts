@@ -43,6 +43,7 @@ export function research(rows,prices,f){
  const ranking=[];
  const checks=rows.map(r=>{
   const reasons=[];
+  if(!Number.isFinite(r.debt)||!Number.isFinite(r.ocf)||!Number.isFinite(r.cap))reasons.push('缺財報或市值');
   if(!(r.debt<f.debt))reasons.push('負債比');
   if(f.positive&&!(r.ocf>0))reasons.push('現金流');
   if(!(r.cap>f.cap))reasons.push('市值');
