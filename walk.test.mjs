@@ -17,6 +17,7 @@ import {walk,features} from './lib/walk.mjs'
 const decide=x=>execFileSync(bin,[],{input:Buffer.from(new Float64Array(x).buffer)}).toString()
 const rows=JSON.parse(fs.readFileSync('public/data/seasonal/2330.json')).rows
 const run=(b,end='2025-12-31')=>walk(b,{start:'2015-01-01',end},decide)
+assert.equal(decide([31,1,1,1,0,0,0,4,3,2,1,1,2,3,4,2,2,2,2]),'UDR')
 const a=await run(rows),cut='2020-10-12'
 const short=await run(rows.filter(r=>r.date<=cut))
 const altered=await run(rows.map(r=>r.date<=cut?r:{...r,high:100,open:100,close:100,low:100}))
@@ -26,8 +27,13 @@ for(const x of [a,altered]){
 }
 const {strategy:s,benchmark:b}=a
 assert(s.closed>0&&s.trades.every(r=>r.signal<r.date))
+assert(a.cycle.closed>0)
+for(const mode of 'UDR')assert(a.frames.some(f=>f.mode===mode))
+for(const f of a.frames)assert.equal(f.target,f.mode==='R'?f.cycle:f.mode==='U')
+for(const t of s.trades)assert.equal(t.buy,a.frames.find(f=>f.date===t.signal).target)
+console.log('cycle',a.cycle.ret,a.cycle.dd)
 const d=s.trades[0].date
-const changed=await run(rows.map(r=>r.date===d?{...r,volume:0,high:r.open,low:r.open,close:r.open}:r),d)
+const changed=await run(rows.map(r=>r.date===d?{...r,volume:0,high:r.open,low:r.open,close:r.open}:r),rows[rows.findIndex(r=>r.date===d)+1].date)
 assert.deepEqual(changed.strategy.trades[0],s.trades[0])
 assert.equal(features(Array.from({length:252},(_,i)=>Math.exp(.1*Math.sin(2*Math.PI*i/21)))).T,21)
 assert.equal((await run(rows.map(r=>({...r,open:100,low:100,high:100,close:100})),'2015-03-31')).strategy.closed,0)
