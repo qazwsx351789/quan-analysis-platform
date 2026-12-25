@@ -1,0 +1,6 @@
+__pycache__/
+*.csv
+*.sqlite*
+results*/
+*.env
+symbols.txt
