@@ -37,3 +37,17 @@ python engine.py prices.csv --universe 300 --top 20 --first 2019
 - 依漂移後權重計算交易額。買賣各收 0.1425% 手續費、0.1% 滑價，股票賣出加 0.3%。費用按調倉前資產近似。0050 買入持有只收初始買入費用，所有策略期末按市值計價，無強制賣出。換手取買賣較大者，含首次投入。
 - results 下 predictions.csv 是歷史預測與真實標籤，不能當即時訊號。monthly.csv 記錄持股與成本，wealth.csv 是扣費後淨值，yearly.csv 以進場年分組，summary.csv 報告年化複合報酬、年化波動、零無風險利率 Sharpe、月底最大回撤、平均換手與平均 Spearman RankIC，gross/net 是全期累計報酬。最後一年可能不完整。年化按每年 12 期。
 - 本機診斷可依序執行 python smoke.py 和 python engine.py raw.csv --raw-smoke --top 3 --ridge-only。唯讀 Mac 既有資料庫，成交額以收盤價乘成交量近似，市場報酬用樣本平均代替，未還原且有存活者偏誤。results_smoke 僅供流程測試，禁止解讀為正式績效。
+
+## 無 FinMind 帳號的試跑方式（Colab 預設）
+
+在 tw_ml_colab.ipynb 選「全部執行」，保持 source 為 public。無須上傳檔案或設定金鑰。也可在 research 目錄安裝 requirements.txt 後執行：
+
+```sh
+python public_prices.py --end 2026-12-24
+python engine.py pilot.csv --universe 10 --top 3 --out results_public
+```
+
+- [yfinance](https://github.com/ranaroussi/yfinance) 為非官方工具，僅供個人研究，請遵守資料使用條款。網路封鎖或限流可能中斷。相同起訖日重跑會沿用 public_cache 中已完成的代碼，--refresh 重抓。Colab 換執行環境後暫存會消失。
+- 固定 16 檔上市股及 0050，從 2013 年開始。每月按近 60 日收盤價乘成交量的平均值選出 10 檔，再依模型持有前 3 檔。成交金額是近似值。固定股票清單具有存活者偏誤，無法代表全台股。此模式忽略 universe/top 欄位，無財報或籌碼特徵。
+- 還原開盤價 = 開盤價 × Adj Close / Close。採供應商提供的歷史調整，尚未逐筆核對公司行動或修訂。0050 在 [2025 年 6 月 11–17 日暫停交易](https://www.twse.com.tw/zh/ETFortune/announcement?company=A00005&date=20250617&fund=0050&seq=1&type=other)，僅在其他個股有交易的日期補入不可交易標記。其他未解釋的基準缺日會中止。所有代碼同時缺漏的日期仍需用交易所日曆核對。
+- 下載失敗不自動切換成模擬資料。可手動選 demo 測試運算環境，或用 csv 匯入已還原的完整資料。
