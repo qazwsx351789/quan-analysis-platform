@@ -7,12 +7,12 @@ import {market,useMarket} from '../Market'
 import {validateBars} from '../lib/engine'
 const pct=x=>x==null?'—':(100*x).toFixed(2)+'%'
 const pad=x=>String(x).padStart(2,'0')
-function exportRows(rows){
+export function exportRows(rows){
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
  a.download='QuantLab.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
-function Grid({cols,rows}){return <div className="tablewrap"><table><thead><tr>{cols.map((x,i)=><th key={i}>{x}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((x,j)=><td key={j}>{x}</td>)}</tr>)}</tbody></table></div>}
+export function Grid({cols,rows}){return <div className="tablewrap"><table><thead><tr>{cols.map((x,i)=><th key={i}>{x}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((x,j)=><td key={j}>{x}</td>)}</tr>)}</tbody></table></div>}
 function Trace({values,title}){
  const min=Math.min(0,...values),max=Math.max(0,...values),y=v=>138-130*(v-min)/(max-min||1)
  return <svg role="img" aria-label={title} viewBox="0 0 840 150" style={{width:'100%',background:'#f3f8f6',marginTop:14}}><path stroke="#afc4b8" d={'M0 '+y(0)+'H840'}/><polyline fill="none" strokeWidth="1.6" stroke="#15745c" points={values.map((x,i)=>[840*i/(values.length-1),y(x)].join(',')).join(' ')}/></svg>

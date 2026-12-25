@@ -41,6 +41,20 @@ int ql_run(const double *p,int size,char *out) {
     for(int j=0;j<size;j++)if(!isfinite(p[j]))return 0;
     for(int j=0;j<4;j++)if(p[j]<0||p[j]>250||(int)p[j]!=p[j])return 0;
     int id=p[0],n=p[1],m=p[2],l=p[3],len=(size-7)/4;
+    // Cycle frames: consensus, autocorrelation, analytic phase, low-state probability.
+    if(id==30){
+        if(p[4]<0||p[4]>1||p[5]<=0||p[5]>1)return 0;
+        int held=0;
+        for(int i=0;i<len;i++){
+            int t=7+4*i;
+            double score=p[t],rho=p[t+1],phase=p[t+2],risk=p[t+3];
+            if(risk>=p[5]||fabs(phase)>3.142)held=0;
+            else if(held){if(phase>=0||rho<0||score<.30)held=0;}
+            else if(score>=.50&&rho>=p[4]&&phase<0)held=1;
+            out[i]=held?'1':'0';
+        }
+        return len;
+    }
     if(id>=30||n<1||m<1||l<1)return 0;
     double k=p[4],a=p[5],upper=p[6],ob=0,fu=NAN,fl=NAN;
     double *c=calloc(9*len,sizeof(double));

@@ -156,7 +156,8 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         (function(){
           const rows=Array.from({length:4000},(_,i)=>[i+1,i+2,i,100]).flat();
           const bits=prompt('ql.native.v1',JSON.stringify([0,2,3,9,2,0,70,...rows]));
-          return bits==='00'+'1'.repeat(3998);
+          const swing=prompt('ql.native.v1',JSON.stringify([30,1,1,1,.1,.55,0,.7,.4,-1,.2,.7,.4,.1,.2]));
+          return swing==='10'&&bits==='00'+'1'.repeat(3998);
         })()
         """
         webView.evaluateJavaScript(test) { result,error in
