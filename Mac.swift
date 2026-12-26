@@ -13,6 +13,24 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
               message.frameInfo.request.url?.standardizedFileURL == Bundle.main.url(forResource:"QuantLab",withExtension:"html")?.standardizedFileURL,
               let payload = message.body as? [String:String], let symbol = payload["symbol"]
         else { replyHandler(nil,"Invalid request");return }
+        if payload["op"] == "twDirectory" {
+            guard ["2","4"].contains(symbol),
+                  let url = URL(string:"https://isin.twse.com.tw/isin/C_public.jsp?strMode=\(symbol)")
+            else { replyHandler(nil,"Invalid directory");return }
+            Task { @MainActor in
+                do {
+                    let req = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:25)
+                    let (data,response) = try await URLSession.shared.data(for:req)
+                    let big5 = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.big5.rawValue)))
+                    guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                          http.url?.host == url.host, data.count < 32000000,
+                          let html = String(data:data,encoding:.utf8) ?? String(data:data,encoding:big5)
+                    else { throw URLError(.badServerResponse) }
+                    replyHandler(html,nil)
+                } catch { replyHandler(nil,"Directory download failed") }
+            }
+            return
+        }
         if payload["op"] == "usChart" {
             guard symbol.range(of:"^[A-Z]{1,6}(-[A-Z])?$",options:.regularExpression) != nil,
                   let from = Int(payload["from"] ?? ""), let until = Int(payload["until"] ?? ""),

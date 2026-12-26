@@ -29,3 +29,12 @@
 美股工作台可展開「S&P 500 成分股」，按英文名稱、股票代號或 11 個產業篩選。點選後按「載入行情」。2026-12-23 快照涵蓋 500 家公司、503 個交易代號，原有清單去重後共 512 個建議標的。美股代號仍可手動輸入。此名單僅供選股，不會批次下載行情、不會自動更新，亦不可視為歷史成分股。
 
 sp500.mjs 名單改編自 [Wikipedia 貢獻者](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) 與 [DataHub / datasets 快照](https://github.com/datasets/s-and-p-500-companies/blob/286a5b556d260bf5a23755c213080803f8184633/data/constituents.csv)，保留代號、公司名與產業，轉換股別標點、翻譯產業並排序。名單沿用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授權。
+
+### 台股清單與自選股
+「台股策略回測」預設開啟「台股清單」。可用代號、公司名稱、上市或上櫃、普通股或特別股或 ETF、產業交叉篩選。星號切換自選，儲存於此裝置的 localStorage，不上傳持股。自選股若不在新版名單仍可手動移除。
+
+選「回測」帶入工作台，再選日期與「載入行情」。FinMind 的歷史涵蓋、授權與額度仍適用，必要時可匯入日線 CSV。切換標的保留使用者交易成本，ETF 請核對費率。外幣 ETF 依代號名稱尾碼顯示計價幣別，不換匯。已載入的行情可在盤查與週期工具選「工作台」。資料中心的背景更新仍只針對原有 8 檔，清單不新增財報覆蓋或批次下載。
+
+內建 2026-12-24 快照共 2,399 個代號，包含上市與上櫃的普通股（含創新板）、特別股及 ETF。排除興櫃、TDR、權證、ETN 和不動產投資信託。快照以 [TWSE 和 TPEx 盤後開放資料彙整](https://github.com/u159753123-G/codex-taiwan-market-data/tree/783c314464ab96a2b2b8d36a26f2a343ff10fc1b) 的名稱、市場及代號為基礎，參照 [全市場代號](https://github.com/tbdavid2019/stock-index-api/tree/0356235aa149b10704c29e74c29d93e8f9a0b594) 補入四個未見於當日成交檔的代號。產業參考 [台股名錄](https://github.com/AlleninTaipei/tw-stock-list-fetcher/tree/7cdf2b17d22499f3b31554f12afc1e35ff69971d)、[ISIN 歷史資料](https://github.com/changtimwu/twse-dataset) 及公司公開資料，特別股缺產業時採同發行人普通股分類。部分新掛牌公司沿用較早分類。快照不保證當日可交易，不能用作歷史時點股票池。
+
+「更新名單」讀取證交所 ISIN [上市](https://isin.twse.com.tw/isin/C_public.jsp?strMode=2) 及 [上櫃](https://isin.twse.com.tw/isin/C_public.jsp?strMode=4) 頁面，通過格式、重複代號及各市場類別數量檢查後才取代本機名錄。日期為成功查詢日。網路或格式異常時保留舊資料。
