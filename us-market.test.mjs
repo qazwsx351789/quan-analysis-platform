@@ -54,3 +54,28 @@ test('isolated Mac request and all 30 strategies',async()=>{
   assert.equal(r.totalCosts,0);
  }
 });
+
+import {members} from './sp500.mjs';
+import {searchMembers,sectors,tickers} from './us-market.mjs';
+test('2026-12-23 snapshot and custom list',()=>{
+ assert.equal(members.length,503);
+ assert.equal(new Set(members.map(row=>row[0])).size,503);
+ assert.equal(sectors.length,11);
+ assert.equal(Object.keys(tickers).length,512);
+ for(const [s,name,sector] of members){
+   assert.ok(name&&sector);
+   assert.equal(ticker(s),s);
+   assert.equal(tickers[s],name);
+ }
+ for(const s of ['SPY','QQQ','TSM','IONQ','RGTI'])assert.ok(tickers[s]);
+ for(const s of ['GOOG','GOOGL','FOX','FOXA','NWS','NWSA','LNG','ROIV'])assert.ok(tickers[s]);
+ for(const s of ['ARE','MOS'])assert.equal(tickers[s],undefined);
+});
+test('search across classes and sectors',()=>{
+ assert.equal(searchMembers('alphabet').length,2);
+ assert.equal(searchMembers(' brk.b ')[0][0],'BRK-B');
+ assert.equal(searchMembers('bf.b')[0][0],'BF-B');
+ assert.equal(searchMembers('nvda','資訊科技').length,1);
+ assert.equal(searchMembers('nvda','金融').length,0);
+ assert.equal(sectors.reduce((n,s)=>n+searchMembers('',s).length,0),503);
+});

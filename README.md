@@ -24,3 +24,8 @@
 ## 本機開發（無更新）
 [原始碼 ZIP](https://github.com/qazwsx351789/quan-analysis-platform/archive/refs/heads/main.zip)。Node.js 24、Apple Command Line Tools，執行 bash Install.command。已有離線 QuantLab.html 可直接開啟，或 bash mac.sh 本機建置。測試：npm ci、node data.mjs、npm test、node screen.test.mjs、npm run build。
 
+
+### S&P 500 成分股
+美股工作台可展開「S&P 500 成分股」，按英文名稱、股票代號或 11 個產業篩選。點選後按「載入行情」。2026-12-23 快照涵蓋 500 家公司、503 個交易代號，原有清單去重後共 512 個建議標的。美股代號仍可手動輸入。此名單僅供選股，不會批次下載行情、不會自動更新，亦不可視為歷史成分股。
+
+sp500.mjs 名單改編自 [Wikipedia 貢獻者](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) 與 [DataHub / datasets 快照](https://github.com/datasets/s-and-p-500-companies/blob/286a5b556d260bf5a23755c213080803f8184633/data/constituents.csv)，保留代號、公司名與產業，轉換股別標點、翻譯產業並排序。名單沿用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授權。

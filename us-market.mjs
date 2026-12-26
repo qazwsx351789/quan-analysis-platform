@@ -1,9 +1,17 @@
+import {members} from './sp500.mjs';
+export const sectors=[...new Set(members.map(r=>r[2]))];
+export function searchMembers(text='',sector=''){
+  const q=text.trim().toLowerCase(), code=q.replace('.','-');
+  return members.filter(([symbol,name,group])=>(!sector||group===sector)&&
+    (symbol.toLowerCase().includes(code)||name.toLowerCase().includes(q)));
+}
 export const tickers = {
   AAPL:'Apple', MSFT:'Microsoft', NVDA:'NVIDIA', AMD:'AMD', TSM:'台積電 ADR',
   GOOGL:'Alphabet', AMZN:'Amazon', META:'Meta', TSLA:'Tesla', AVGO:'Broadcom',
   PLTR:'Palantir', IONQ:'IonQ', RGTI:'Rigetti', 'BRK-B':'Berkshire B',
   SPY:'S&P 500 ETF', VOO:'S&P 500 ETF', QQQ:'Nasdaq 100 ETF', VTI:'全美股市 ETF',
-  SOXX:'半導體 ETF', DIA:'道瓊 ETF'
+  SOXX:'半導體 ETF', DIA:'道瓊 ETF',
+  ...Object.fromEntries(members.map(([s,name])=>[s,name]))
 };
 export const usDefaults={capital:10000,fee:0,minFee:0,tax:0,lot:1,slippage:0.05};
 export function ticker(value){
