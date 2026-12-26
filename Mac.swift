@@ -11,8 +11,29 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         guard message.frameInfo.isMainFrame,
               message.frameInfo.request.url?.standardizedFileURL == Bundle.main.url(forResource:"QuantLab",withExtension:"html")?.standardizedFileURL,
-              let payload = message.body as? [String:String], let symbol = payload["symbol"],
-              symbol.range(of:"^[0-9A-Za-z]{4,8}$",options:.regularExpression) != nil
+              let payload = message.body as? [String:String], let symbol = payload["symbol"]
+        else { replyHandler(nil,"Invalid request");return }
+        if payload["op"] == "usChart" {
+            guard symbol.range(of:"^[A-Z]{1,6}(-[A-Z])?$",options:.regularExpression) != nil,
+                  let from = Int(payload["from"] ?? ""), let until = Int(payload["until"] ?? ""),
+                  from >= 400000000, until > from, until <= 4133980800,
+                  let url = URL(string:"https://query1.finance.yahoo.com/v8/finance/chart/\(symbol)?interval=1d&includeAdjustedClose=true&period1=\(from)&period2=\(until)")
+            else { replyHandler(nil,"Invalid US query");return }
+            Task { @MainActor in
+                do {
+                    var req = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:25)
+                    req.setValue("application/json",forHTTPHeaderField:"Accept")
+                    req.setValue("QuantLab/1.0 (macOS)",forHTTPHeaderField:"User-Agent")
+                    let (data,response) = try await URLSession.shared.data(for:req)
+                    guard let http = response as? HTTPURLResponse, http.url?.host == url.host,
+                          data.count < 16000000 else {throw URLError(.badServerResponse)}
+                    if http.statusCode != 200 {replyHandler("{\"status\":\(http.statusCode)}",nil);return}
+                    replyHandler(String(decoding:data,as:UTF8.self),nil)
+                } catch { replyHandler(nil,"US download failed") }
+            }
+            return
+        }
+        guard symbol.range(of:"^[0-9A-Za-z]{4,8}$",options:.regularExpression) != nil
         else { replyHandler(nil,"Invalid request");return }
         if payload["op"] == "cache" {
             guard ["2330","2454","2303","2412","3008","2395","2603","3037"].contains(symbol),
@@ -118,7 +139,7 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         let check = item.submenu!.addItem(withTitle:"檢查更新…",action:#selector(checkNow(_:)),keyEquivalent:"")
         check.target = self
 #endif
-        item.submenu!.addItem(withTitle: "結束台股策略研究室", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        item.submenu!.addItem(withTitle: "結束台美股策略研究室", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let edit = menu.addItem(withTitle: "編輯", action: nil, keyEquivalent: "")
         edit.submenu = NSMenu()
         for (name,cmd,key) in [("複製","copy:","c"),("貼上","paste:","v"),("剪下","cut:","x"),("全選","selectAll:","a")] {
@@ -126,7 +147,7 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         }
         NSApp.mainMenu = menu
         window = NSWindow(contentRect:NSMakeRect(0,0,1180,760),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        window.title = "台股策略研究室"
+        window.title = "台美股策略研究室"
         let config = WKWebViewConfiguration()
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "historical")
         let view = WKWebView(frame:window.contentView!.bounds,configuration:config)
@@ -200,3 +221,4 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         panel.begin { result in completionHandler(result == .OK ? panel.urls : nil) }
     }
 }
+

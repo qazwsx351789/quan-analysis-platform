@@ -1,3 +1,8 @@
+## 美股策略回測
+在 Mac App 選「美股策略回測」，輸入美股或 ETF 代號（如 NVDA、TSM、BRK.B、SPY），設定日期並按「載入行情」。按需向 Yahoo Finance 查詢美元日線，略過美東當天。調整模式將 OHLC 乘以 Adj Close / Close，成交量沿用來源。調整後價位、股數及成交為近似值。收盤價模式沿用來源報價，可能已反映分割。資料源為非官方介面，可能限流或變更，請依供應商條款使用。無法連線時可在美股「資料與假設」匯入 CSV。網頁版可能受跨來源限制。
+ 
+工作台可比較 30 策略與同股買入持有。預設本金 USD 10,000、1 股、單邊滑價 0.05%，佣金、最低費用與賣出費率先設零供自行調整。未換匯，未模擬股息預扣或個人稅務。美股與台股的參數、研究紀錄分開。此版未擴充台股財報篩選、週期工具或背景同步。
+
 # 台股策略研究室 × 衡析 FinLens 2.0
 
 「財報選股 × 回測」讀取 FinLens 台灣快照（2330、2454）與 2022–25 年基本 EPS。可匯入財報與日線 CSV，暫存於當次頁面。各分頁分別保留狀態。EPS 參考：[台積電](https://investor.tsmc.com/english/annual-reports)、[聯發科](https://www.mediatek.com/hubfs/MediaTek%20Assets/Pdfs/ESG-Report-2025-CHT.pdf#page=61)。
@@ -18,3 +23,4 @@
 
 ## 本機開發（無更新）
 [原始碼 ZIP](https://github.com/qazwsx351789/quan-analysis-platform/archive/refs/heads/main.zip)。Node.js 24、Apple Command Line Tools，執行 bash Install.command。已有離線 QuantLab.html 可直接開啟，或 bash mac.sh 本機建置。測試：npm ci、node data.mjs、npm test、node screen.test.mjs、npm run build。
+

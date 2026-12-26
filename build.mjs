@@ -17,4 +17,5 @@ if(guarded){
 }
 const css=fs.readFileSync('app/globals.css','utf8').replace(/^@import.*$/gm,'');
 const js=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
-fs.writeFileSync('QuantLab.html','<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>台股策略研究室</title><style>button,summary{cursor:pointer}body{line-height:1.5}svg{display:inline-block}fieldset{min-width:0}'+css+'</style><div id="root"></div><script>window.snapshots='+JSON.stringify(files).replaceAll('<','\\u003c')+';</script><script>'+js+'</script></html>');
+fs.writeFileSync('QuantLab.html','<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>台美股策略研究室</title><style>button,summary{cursor:pointer}body{line-height:1.5}svg{display:inline-block}fieldset{min-width:0}'+css+'</style><div id="root"></div><script>window.snapshots='+JSON.stringify(files).replaceAll('<','\\u003c')+';</script><script>'+js+'</script></html>');
+

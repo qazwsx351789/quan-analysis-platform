@@ -52,13 +52,16 @@ function Studio(){
   <div className="studio-bar" role="group" aria-label="研究工具">
    <button aria-pressed={tab==='scan'} onClick={()=>select('scan')}>財報選股 × 回測</button>
    <button aria-pressed={tab==='lab'} onClick={()=>select('lab')}><ChartCandlestick size={17}/>台股策略回測</button>
+   <button aria-pressed={tab==='us'} onClick={()=>select('us')}><ChartCandlestick size={17}/>美股策略回測</button>
    <button aria-pressed={finance} onClick={()=>{setOpened(true);select('lens')}}><BookOpen size={17}/>衡析 FinLens</button>
    <Center tab={tab} select={select}/>
   </div>
   <div className="studio-pane" hidden={tab!=='scan'}><Screen/></div>
   <div className="studio-pane" hidden={tab!=='lab'}><Home/></div>
+  <div className="studio-pane" hidden={tab!=='us'}><Home us/></div>
   <div className="studio-pane" hidden={!finance}>{opened && <iframe title="衡析 FinLens" srcDoc={lens}/>}</div>
  </>;
 }
 const root=createRoot(document.getElementById('root')!);
 boot().finally(()=>root.render(<Studio/>));
+
