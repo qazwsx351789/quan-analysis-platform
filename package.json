@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node engine.test.mjs && node dec.test.mjs && node --test us-market.test.mjs tw-directory.test.mjs",
+    "test": "node engine.test.mjs && node dec.test.mjs && node --test us-market.test.mjs tw-directory.test.mjs batch.test.mjs",
     "mac": "bash mac.sh"
   },
   "dependencies": {

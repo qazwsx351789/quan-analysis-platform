@@ -13,6 +13,25 @@ final class Lab: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
               message.frameInfo.request.url?.standardizedFileURL == Bundle.main.url(forResource:"QuantLab",withExtension:"html")?.standardizedFileURL,
               let payload = message.body as? [String:String], let symbol = payload["symbol"]
         else { replyHandler(nil,"Invalid request");return }
+        if payload["op"] == "leaders" {
+            let paths = ["TW":"u159753123-G/codex-taiwan-market-data/HEAD/data/market/codex_stock_prices_latest.json",
+                         "US":"JNewman-cell/Improved-US-Stock-Symbols/HEAD/all/all_full_tickers.json"]
+            guard let path = paths[symbol], let url = URL(string:"https://raw.githubusercontent.com/"+path)
+            else { replyHandler(nil,"Invalid market");return }
+            Task { @MainActor in
+                do {
+                    let req = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:12)
+                    let (bytes,res) = try await URLSession.shared.data(for:req)
+                    guard let http = res as? HTTPURLResponse, http.statusCode == 200,
+                          http.url?.host == url.host, bytes.count < 12000000 else { throw URLError(.badServerResponse) }
+                    let payload = try JSONSerialization.jsonObject(with:bytes)
+                    let result = try JSONSerialization.data(withJSONObject:["data":payload,
+                        "date":String(ISO8601DateFormatter().string(from:Date()).prefix(10))])
+                    replyHandler(String(decoding:result,as:UTF8.self),nil)
+                } catch { replyHandler(nil,"Ranking source unavailable") }
+            }
+            return
+        }
         if payload["op"] == "twDirectory" {
             guard ["2","4"].contains(symbol),
                   let url = URL(string:"https://isin.twse.com.tw/isin/C_public.jsp?strMode=\(symbol)")

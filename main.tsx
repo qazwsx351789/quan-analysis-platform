@@ -28,7 +28,7 @@ window.fetch=async(input,opts)=>{
  const d=await resp.json();if(!resp.ok||d.status!==200)throw Error('行情服務無法使用，請確認權限或匯入 CSV');
  const rows=validateBars(d.data.filter(x=>x.open>0&&x.close>0).map(x=>({date:x.date,open:x.open,high:x.max,low:x.min,close:x.close,volume:x.Trading_Volume})));
  return Response.json({rows,source:'FinMind / '+dataset,adjusted,fetchedAt:new Date().toISOString()});
- }catch{return Response.json({error:'無法取得線上行情，請確認網路、跨來源限制與資料權限，或匯入 CSV。'},{status:400})}
+ }catch(e){if(String(e).includes('權限或額度'))return Response.json({error:'行情權限或額度不足，請稍後再試。'},{status:429});return Response.json({error:'無法取得線上行情，請確認網路、跨來源限制與資料權限，或匯入 CSV。'},{status:400})}
 };
 import {useState} from 'react';
 import {ChartCandlestick, BookOpen} from 'lucide-react';
